@@ -23,8 +23,8 @@ android {
     buildTypes {
         debug { isDebuggable = true }
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // R8 renames com.termux.terminal.JNI, breaking the reflection bridge.
+            isMinifyEnabled = false
         }
     }
 
