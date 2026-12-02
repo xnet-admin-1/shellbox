@@ -2,7 +2,6 @@ package com.shellbox.shell
 
 import android.util.Log
 import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuRemoteProcess
 
 /**
  * Elevated shell via Shizuku (adb-level permissions).
@@ -26,12 +25,7 @@ object RishExecutor {
     } catch (_: Exception) { false }
 
     private fun execViaShizuku(command: String, timeoutMs: Long): String = try {
-        val method = Shizuku::class.java.getDeclaredMethod(
-            "newProcess", Array<String>::class.java,
-            Array<String>::class.java, String::class.java
-        )
-        method.isAccessible = true
-        val process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as ShizukuRemoteProcess
+        val process = ShizukuProcess.newProcess(arrayOf("sh", "-c", command), null, null)
         val stdout = ShellExecutor.readAll(process.inputStream, timeoutMs)
         val stderr = ShellExecutor.readAll(process.errorStream, 1_000)
         process.waitFor()

@@ -1,8 +1,8 @@
 package com.shellbox.terminal
 
 import android.util.Log
+import com.shellbox.shell.ShizukuProcess
 import com.shellbox.terminal.backend.TerminalSession
-import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuRemoteProcess
 import java.io.IOException
 
@@ -11,7 +11,6 @@ import java.io.IOException
  * Runs sh -i over pipes with local echo since Android lacks PTY utilities.
  */
 class RishTerminalSession(
-    private val dexPath: String,
     private val rishEnv: Map<String, String>,
     changeCallback: SessionChangedCallback
 ) : TerminalSession(
@@ -50,18 +49,11 @@ class RishTerminalSession(
                 "SHELL" to "/system/bin/sh"
             )).map { (k, v) -> "$k=$v" }.toTypedArray()
 
-            val method = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
-            )
-            method.isAccessible = true
-            val proc = method.invoke(null,
+            val proc = ShizukuProcess.newProcess(
                 arrayOf("/system/bin/sh"),
                 envArray,
                 "/data/local/tmp"
-            ) as ShizukuRemoteProcess
+            )
 
             rishProcess = proc
             rishActive = true

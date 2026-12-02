@@ -17,7 +17,6 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import com.shellbox.service.ShellBoxService
 import com.shellbox.shell.ProotBootstrap
 import com.shellbox.shell.RishExecutor
@@ -65,18 +64,19 @@ class MainActivity : AppCompatActivity(), TerminalViewClient {
         terminalView.setTypeface(Typeface.MONOSPACE)
 
         setupExtraKeys()
-        requestPermissions()
-
-        val intent = Intent(this, ShellBoxService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
-        else startService(intent)
-
         java.io.File(filesDir, "home").mkdirs()
         java.io.File(filesDir, "tmp").mkdirs()
         ProotBootstrap.ensurePatched(this) {}
 
-        openShell("sh")
-        findViewById<Button>(R.id.btnNewTab).setOnClickListener { showShellPicker() }
+        // Shells are only initialized after the permission flow completes.
+        onShellsReady = {
+            val intent = Intent(this, ShellBoxService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+            openShell("sh")
+            findViewById<Button>(R.id.btnNewTab).setOnClickListener { showShellPicker() }
+        }
+        startShellInitFlow()
     }
 
     private fun openShell(shellId: String) {
@@ -85,9 +85,8 @@ class MainActivity : AppCompatActivity(), TerminalViewClient {
 
         val session: TerminalSession = if (shell.id == "rish" && shell.available) {
             // Use RishTerminalSession for elevated Shizuku shell
-            val dexPath = shell.env.firstOrNull { it.startsWith("RISH_DEX=") }?.substringAfter("=") ?: ""
             val envMap = shell.env.associate { val parts = it.split("=", limit = 2); parts[0] to parts.getOrElse(1) { "" } }
-            RishTerminalSession(dexPath, envMap, sessionCallback)
+            RishTerminalSession(envMap, sessionCallback)
         } else {
             TerminalSession(shell.command, "/", shell.args, shell.env, sessionCallback)
         }
@@ -276,10 +275,86 @@ class MainActivity : AppCompatActivity(), TerminalViewClient {
 
     // ── Permissions ───────────────────────────────────────────────────────────
 
-    private fun requestPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager())
-            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    /** Run before any shell init: All-files access → notifications → Shizuku. */
+    private var onShellsReady: (() -> Unit)? = null
+    private var permStep = 0
+
+    private val allFilesLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { _ -> advancePermissionFlow() }
+
+    private val notifLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { _ -> advancePermissionFlow() }
+
+    private val shizukuPermListener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+        runOnUiThread {
+            if (onShellsReady != null) {
+                // Still in the startup flow.
+                advancePermissionFlow()
+            } else if (grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // Grant requested from the shell picker — open the elevated shell now.
+                Log.i(TAG, "Shizuku permission granted, opening elevated shell")
+                openShell("rish")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        try { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermListener) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    private fun startShellInitFlow() {
+        try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (_: Exception) {}
+        permStep = 0
+        advancePermissionFlow()
+    }
+
+    private fun advancePermissionFlow() {
+        // Step 1: All-files access (needed for shell rootfs/file operations).
+        if (permStep == 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+                permStep = 1; Toast.makeText(this, "Grant All files access, then come back", Toast.LENGTH_SHORT).show()
+                allFilesLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                return
+            }
+            permStep = 1
+        }
+        // Step 2: Notifications (foreground service).
+        if (permStep == 1) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                permStep = 2
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+            permStep = 2
+        }
+        // Step 3: Shizuku (elevated shell — optional; plain Android sh works without it).
+        if (permStep == 2) {
+            val shizukuUp = try { rikka.shizuku.Shizuku.pingBinder() } catch (_: Exception) { false }
+            if (shizukuUp && rikka.shizuku.Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                permStep = 3
+                try {
+                    rikka.shizuku.Shizuku.requestPermission(0)
+                    // The result listener (or a later ping check) drives the next step.
+                    Toast.makeText(this, "Grant Shizuku access for the elevated shell", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Shizuku requestPermission failed: ${e.message}")
+                    permStep = 3
+                    finishPermissionFlow()
+                }
+                return
+            }
+            permStep = 3
+        }
+        finishPermissionFlow()
+    }
+
+    private fun finishPermissionFlow() {
+        Log.i(TAG, "Permission flow complete, initializing shells")
+        onShellsReady?.invoke()
+        onShellsReady = null
     }
 }
