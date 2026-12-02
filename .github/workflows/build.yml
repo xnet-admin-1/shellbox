@@ -1,5 +1,5 @@
 name: "Build APK"
-run-name: "ShellBox — build with latest Box binaries"
+run-name: "ShellBox — build with latest deps binaries"
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
     paths-ignore: ["*.md"]
 
 env:
-  BOX_REPO: "xnet-admin-1/box"
+  DEPS_REPO: "Foxnet-Lab/deps"
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
@@ -28,14 +28,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Download Box native binaries
+      - name: Download deps native binaries
         run: |
           JNILIBS="app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$JNILIBS"
           for bin in libproot-xed.so libproot.so libproot32.so libtalloc.so libbsdtar.so; do
             echo "Downloading $bin..."
             curl -fSL -o "$JNILIBS/$bin" \
-              "https://github.com/${{ env.BOX_REPO }}/releases/download/native-latest/$bin"
+              "https://github.com/${{ env.DEPS_REPO }}/releases/download/native-latest/$bin"
           done
           ls -lh "$JNILIBS/"
 
@@ -57,7 +57,7 @@ jobs:
             ShellBox debug APK — standalone terminal with real PTY.
 
             **Shells:** Android sh, Ubuntu 24.04 (proot), Shizuku (ADB uid=2000)
-            **Native binaries** from [`${{ env.BOX_REPO }}` native-latest](https://github.com/${{ env.BOX_REPO }}/releases/tag/native-latest)
+            **Native binaries** from [`${{ env.DEPS_REPO }}` native-latest](https://github.com/${{ env.DEPS_REPO }}/releases/tag/native-latest)
           files: app/build/outputs/apk/debug/shellbox-v8a-debug.apk
           draft: false
           prerelease: false

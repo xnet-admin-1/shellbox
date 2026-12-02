@@ -17,15 +17,15 @@ A standalone terminal emulator for Android with real PTY, rootless Linux contain
 - **Sticky modifier keys** — CTRL/ALT with tri-state: tap once = single-shot (green), tap again = locked (red), tap again = off
 - **Extra keys** — ESC, TAB, CTRL, ALT, arrows, HOME, END, DEL
 - **Pinch to zoom** — smooth density-aware text scaling
-- **Ubuntu bootstrap** — downloads Box rootfs on first run (~17MB), patches for Android compatibility
-- **Shizuku integration** — auto-detects Shizuku, copies rish binary, elevated shell via `app_process`
+- **Ubuntu bootstrap** — downloads the Ubuntu rootfs from [Foxnet-Lab/deps](https://github.com/Foxnet-Lab/deps) on first run (~17MB), patches for Android compatibility
+- **Shizuku integration** — auto-detects Shizuku and launches an elevated shell (uid 2000) through `IShizukuService.newProcess`
 - **Background service** — foreground service with wakelock keeps sessions alive
 
 ## How It Works
 
 ### Ubuntu (PRoot)
 
-ShellBox uses [Box](https://github.com/xnet-admin-1/box) native binaries to run a rootless Ubuntu 24.04 container via PRoot. No root, no kernel modules — PRoot uses `ptrace` to translate filesystem paths and fake root permissions.
+ShellBox uses native binaries from [Foxnet-Lab/deps](https://github.com/Foxnet-Lab/deps) to run a rootless Ubuntu 24.04 container via PRoot. No root, no kernel modules — PRoot uses `ptrace` to translate filesystem paths and fake root permissions.
 
 ```
 TerminalSession (PTY) → libproot-xed.so → Ubuntu 24.04 rootfs
@@ -78,7 +78,7 @@ com.shellbox/
 
 ## Native Binaries
 
-Bundled in `jniLibs/arm64-v8a/`, cross-compiled from [Box](https://github.com/xnet-admin-1/box):
+Bundled in `jniLibs/arm64-v8a/`, mirrored from [Foxnet-Lab/deps](https://github.com/Foxnet-Lab/deps/releases/tag/native-latest):
 
 | Binary | Source | Purpose |
 |--------|--------|---------|
@@ -127,8 +127,8 @@ Terminal backend is a local fork of Termux/NeoTerm with `TerminalSession` made n
 
 | Project | Description |
 |---------|-------------|
-| [Box](https://github.com/xnet-admin-1/box) | Rootless container runtime — provides native binaries and rootfs |
-| [MCPShell](https://github.com/xnet-admin-1/mcpshell) | MCP server for Android — shares ProotBootstrap code |
+| [Foxnet-Lab/deps](https://github.com/Foxnet-Lab/deps) | Native binaries and Ubuntu rootfs used by the PRoot shell |
+| [ShellMCP](https://github.com/Foxnet-Lab/shellmcp) | On-device MCP server with a Shizuku-backed shell (replaces the deprecated MCPShell) |
 
 ## License
 

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 object ProotBootstrap {
 
     private const val TAG = "ProotBootstrap"
-    private const val BOX_ROOTFS_VERSION = "rootfs_box_v3"
+    private const val ROOTFS_VERSION = "rootfs_box_v3"
 
     fun envDir(ctx: Context) = File(ctx.filesDir, "env")
     fun rootfsDir(ctx: Context) = File(envDir(ctx), "ubuntu")
@@ -24,7 +24,7 @@ object ProotBootstrap {
 
     fun isInstalled(ctx: Context): Boolean {
         val rootfs = rootfsDir(ctx)
-        return marker(ctx, BOX_ROOTFS_VERSION).exists()
+        return marker(ctx, ROOTFS_VERSION).exists()
             && rootfs.isDirectory
             && File(rootfs, "bin/sh").isFile
     }
@@ -86,9 +86,9 @@ object ProotBootstrap {
             }
 
             // 3. Download rootfs if needed — use box version marker to detect upgrades
-            val boxMarker = marker(ctx, BOX_ROOTFS_VERSION)
+            val rootfsMarker = marker(ctx, ROOTFS_VERSION)
             val rootfsHasSh = File(rootfs, "bin/sh").isFile
-            if (!boxMarker.exists() || !rootfsHasSh) {
+            if (!rootfsMarker.exists() || !rootfsHasSh) {
                 // Remove old rootfs if present (upgrade path)
                 if (rootfs.isDirectory) {
                     log("Removing old rootfs for Box upgrade...")
@@ -103,7 +103,7 @@ object ProotBootstrap {
                     "x86_64" in arch -> "x86_64"
                     else -> "aarch64"
                 }
-                val url = "https://github.com/xnet-admin-1/box/releases/download/rootfs-ubuntu-24.04.4/box-ubuntu-24.04-$pdArch.tar.xz"
+                val url = "https://github.com/Foxnet-Lab/deps/releases/download/rootfs-ubuntu-24.04.4/box-ubuntu-24.04-$pdArch.tar.xz"
                 val tarball = File(envDir, "rootfs.tar.xz")
 
                 log("Downloading Ubuntu 24.04 rootfs ($pdArch)...")
@@ -116,8 +116,8 @@ object ProotBootstrap {
                     log("ERROR: Extraction failed - bin/sh not found in rootfs")
                     return false
                 }
-                boxMarker.writeText("box-ubuntu-24.04")
-                log("Rootfs extracted (Box release)")
+                rootfsMarker.writeText("deps-ubuntu-24.04")
+                log("Rootfs extracted (Foxnet-Lab/deps release)")
             } else {
                 log("Rootfs already installed")
             }
@@ -412,7 +412,7 @@ export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export COLORTERM=truecolor
 export DEBIAN_FRONTEND=noninteractive
-export PS1='\u@mcpshell:\w$ '
+export PS1='\u@shellbox:\w$ '
 export HISTSIZE=0
 export HISTFILESIZE=0
 alias ls='ls --color=auto'
@@ -430,7 +430,7 @@ export DEBIAN_FRONTEND=noninteractive
 
         // profile.d
         File(rootfs, "etc/profile.d").mkdirs()
-        File(rootfs, "etc/profile.d/mcpshell.sh").writeText("""
+        File(rootfs, "etc/profile.d/shellbox.sh").writeText("""
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root
 export TERM=xterm-256color

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Build MCPShell via Docker container
+# Build ShellBox via Docker container
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONTAINER="xnet-dev"
-DOCKER_PATH="/workspace/mcpshell"
+DOCKER_PATH="/workspace/shellbox"
 
 # Sync source to Docker workspace (clean first to avoid permission issues)
 docker exec $CONTAINER rm -rf $DOCKER_PATH/app/src $DOCKER_PATH/build.gradle.kts $DOCKER_PATH/app/build.gradle.kts $DOCKER_PATH/settings.gradle.kts $DOCKER_PATH/gradle.properties 2>/dev/null || true
